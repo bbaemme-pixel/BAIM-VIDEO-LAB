@@ -1,6 +1,7 @@
 package com.baim.videolab
 
 import android.net.Uri
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -53,6 +54,8 @@ class MainActivity : ComponentActivity() {
             var busy by remember { mutableStateOf(false) }
             var status by remember { mutableStateOf("Siap memproses video") }
             var outputPath by remember { mutableStateOf<String?>(null) }
+            var exportedFile by remember { mutableStateOf<File?>(null) }
+            var savedUri by remember { mutableStateOf<Uri?>(null) }
 
             val picker = rememberLauncherForActivityResult(
                 ActivityResultContracts.GetContent()
@@ -63,6 +66,30 @@ class MainActivity : ComponentActivity() {
                     "Video berhasil dipilih"
                 } else {
                     "Belum ada video dipilih"
+                }
+            }
+
+            val saveLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("video/mp4")
+            ) { destination ->
+                val source = exportedFile
+                if (destination != null && source != null) {
+                    try {
+                        contentResolver.openOutputStream(destination)?.use { output ->
+                            source.inputStream().use { input ->
+                                input.copyTo(output)
+                            }
+                        } ?: error("Tidak bisa membuka lokasi penyimpanan")
+
+                        savedUri = destination
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Video berhasil disimpan",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (e: Exception) {
+                        status = "Gagal menyimpan: ${e.message}"
+                    }
                 }
             }
 
@@ -330,6 +357,8 @@ class MainActivity : ComponentActivity() {
                                     busy = true
                                     status = "Menyiapkan ekspor..."
                                     outputPath = null
+                                    exportedFile = null
+                                    savedUri = null
 
                                     val output = File(
                                         cacheDir,
@@ -345,6 +374,8 @@ class MainActivity : ComponentActivity() {
                                             busy = false
                                             status = "Ekspor berhasil diselesaikan"
                                             outputPath = output.absolutePath
+                                            exportedFile = output
+                                            savedUri = null
 
                                             Toast.makeText(
                                                 this@MainActivity,
@@ -414,6 +445,41 @@ class MainActivity : ComponentActivity() {
                                     color = Muted,
                                     fontSize = 10.sp
                                 )
+
+                                Button(
+                                    onClick = {
+                                        saveLauncher.launch(
+                                            "BAIM_VIDEO_${System.currentTimeMillis()}.mp4"
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("SIMPAN VIDEO PERMANEN")
+                                }
+
+                                if (savedUri != null) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "video/mp4"
+                                                putExtra(Intent.EXTRA_STREAM, savedUri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+
+                                            startActivity(
+                                                Intent.createChooser(
+                                                    sendIntent,
+                                                    "Bagikan video BAIM VIDEO LAB"
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text("BAGIKAN VIDEO")
+                                    }
+                                }
                             }
                         }
                     }
