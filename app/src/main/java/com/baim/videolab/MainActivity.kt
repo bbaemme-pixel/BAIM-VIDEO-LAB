@@ -3,6 +3,8 @@ package com.baim.videolab
 import android.net.Uri
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,11 +29,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Effects
+import androidx.media3.effect.Presentation
 import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import java.io.File
 
@@ -51,6 +58,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedVideo by remember { mutableStateOf<Uri?>(null) }
             var targetFps by remember { mutableIntStateOf(60) }
+            var resolutionHeight by remember { mutableIntStateOf(0) }
+            var targetBitrate by remember { mutableIntStateOf(8_000_000) }
+            var exportProgress by remember { mutableIntStateOf(0) }
             var busy by remember { mutableStateOf(false) }
             var status by remember { mutableStateOf("Siap memproses video") }
             var outputPath by remember { mutableStateOf<String?>(null) }
@@ -311,6 +321,100 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // RESOLUTION
+                    SectionTitle("03", "OUTPUT RESOLUTION")
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = SurfaceDark
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                "Resolusi video",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(
+                                    rememberScrollState()
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    0 to "Original",
+                                    720 to "720p",
+                                    1080 to "1080p"
+                                ).forEach { option ->
+                                    FilterChip(
+                                        selected = resolutionHeight == option.first,
+                                        onClick = {
+                                            resolutionHeight = option.first
+                                        },
+                                        label = { Text(option.second) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "Original mempertahankan ukuran sumber. Resolusi lebih tinggi tidak menambah detail asli.",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    // BITRATE
+                    SectionTitle("04", "ENCODING QUALITY")
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = SurfaceDark
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                "Target video bitrate",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(
+                                    rememberScrollState()
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    4_000_000 to "4 Mbps",
+                                    8_000_000 to "8 Mbps",
+                                    12_000_000 to "12 Mbps"
+                                ).forEach { option ->
+                                    FilterChip(
+                                        selected = targetBitrate == option.first,
+                                        onClick = {
+                                            targetBitrate = option.first
+                                        },
+                                        label = { Text(option.second) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "Bitrate lebih tinggi dapat menghasilkan file lebih besar. Encoder perangkat dapat menyesuaikan atau mengabaikan permintaan ini.",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
                     // PROCESS
                     SectionTitle("03", "PROCESSING")
 
@@ -333,7 +437,14 @@ class MainActivity : ComponentActivity() {
                             )
 
                             if (busy) {
+                                Text(
+                                    "$exportProgress%",
+                                    color = Cyan,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 LinearProgressIndicator(
+                                    progress = exportProgress / 100f,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
@@ -342,10 +453,21 @@ class MainActivity : ComponentActivity() {
                                     trackColor = Color(0xFF303548)
                                 )
                                 Text(
-                                    "Sedang mengekspor video...",
+                                    "Progres ekspor Media3",
                                     color = Muted,
                                     fontSize = 11.sp
                                 )
+                                OutlinedButton(
+                                    onClick = {
+                                        transformer?.cancel()
+                                        busy = false
+                                        exportProgress = 0
+                                        status = "Ekspor dibatalkan"
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("BATALKAN EKSPOR")
+                                }
                             }
 
                             Button(
@@ -372,6 +494,7 @@ class MainActivity : ComponentActivity() {
                                             exportResult: ExportResult
                                         ) {
                                             busy = false
+                                            exportProgress = 100
                                             status = "Ekspor berhasil diselesaikan"
                                             outputPath = output.absolutePath
                                             exportedFile = output
@@ -390,6 +513,7 @@ class MainActivity : ComponentActivity() {
                                             exportException: ExportException
                                         ) {
                                             busy = false
+                                            exportProgress = 0
                                             status = "Ekspor gagal: ${exportException.message}"
                                         }
                                     }
@@ -400,16 +524,82 @@ class MainActivity : ComponentActivity() {
                                         )
                                             .setVideoMimeType(MimeTypes.VIDEO_H264)
                                             .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                                            .addListener(listener)
+                                            .setEncoderFactory(
+                                        DefaultEncoderFactory.Builder(
+                                            this@MainActivity
+                                        )
+                                            .setRequestedVideoEncoderSettings(
+                                                VideoEncoderSettings.Builder()
+                                                    .setBitrate(targetBitrate)
+                                                    .build()
+                                            )
                                             .build()
+                                    )
+                                    .addListener(listener)
+                                            .build()
+
+                                        val videoEffects = if (resolutionHeight == 0) {
+                                            emptyList()
+                                        } else {
+                                            listOf(
+                                                Presentation.createForHeight(
+                                                    resolutionHeight
+                                                )
+                                            )
+                                        }
 
                                         val edited = EditedMediaItem.Builder(
                                             MediaItem.fromUri(uri)
                                         )
                                             .setFrameRate(targetFps)
+                                            .setEffects(
+                                                Effects(emptyList(), videoEffects)
+                                            )
                                             .build()
 
-                                        transformer?.start(edited, output.absolutePath)
+                                        exportProgress = 0
+                                        transformer?.start(
+                                            edited,
+                                            output.absolutePath
+                                        )
+
+                                        val progressHolder = ProgressHolder()
+                                        val progressHandler = Handler(
+                                            Looper.getMainLooper()
+                                        )
+
+                                        val progressRunnable =
+                                            object : Runnable {
+                                                override fun run() {
+                                                    val activeTransformer =
+                                                        transformer
+
+                                                    if (busy &&
+                                                        activeTransformer != null
+                                                    ) {
+                                                        val state =
+                                                            activeTransformer.getProgress(
+                                                                progressHolder
+                                                            )
+
+                                                        if (state ==
+                                                            Transformer.PROGRESS_STATE_AVAILABLE
+                                                        ) {
+                                                            exportProgress =
+                                                                progressHolder.progress
+                                                        }
+
+                                                        if (busy) {
+                                                            progressHandler.postDelayed(
+                                                                this,
+                                                                500
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                        progressHandler.post(progressRunnable)
 
                                     } catch (e: Exception) {
                                         busy = false
