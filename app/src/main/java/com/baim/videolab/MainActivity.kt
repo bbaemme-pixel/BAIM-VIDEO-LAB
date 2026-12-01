@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var selectedVideo by remember { mutableStateOf<Uri?>(null) }
+            var targetFps by remember { mutableIntStateOf(60) }
             var busy by remember { mutableStateOf(false) }
             var status by remember { mutableStateOf("Pilih video untuk memulai") }
 
@@ -119,6 +122,44 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("OUTPUT FRAME RATE", color = Color(0xFF48D9D0))
+                            Text(
+                                "$targetFps FPS",
+                                color = Color.White,
+                                fontSize = 25.sp
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(24, 30, 48, 60, 90, 120, 144, 165, 180, 240)
+                                    .forEach { fps ->
+                                        FilterChip(
+                                            selected = targetFps == fps,
+                                            onClick = { targetFps = fps },
+                                            label = { Text("$fps") }
+                                        )
+                                    }
+                            }
+                            Text(
+                                "FPS maksimum output. Hasil tetap mengikuti FPS sumber dan kemampuan perangkat.",
+                                color = Color.LightGray,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF171B2B)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("STATUS", color = Color(0xFF48D9D0))
@@ -177,7 +218,9 @@ class MainActivity : ComponentActivity() {
 
                                 val edited = EditedMediaItem.Builder(
                                     MediaItem.fromUri(uri)
-                                ).build()
+                                )
+                                    .setFrameRate(targetFps)
+                                    .build()
 
                                 transformer?.start(edited, output.absolutePath)
                             } catch (e: Exception) {
