@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                listOf(24, 30, 48, 60, 90, 120, 144, 165, 180, 240)
+                                listOf(30, 60, 90, 120)
                                     .forEach { fps ->
                                         FilterChip(
                                             selected = targetFps == fps,
