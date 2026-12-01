@@ -7,24 +7,38 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.transformer.*
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import java.io.File
+
+private val Background = Color(0xFF080A13)
+private val SurfaceDark = Color(0xFF151827)
+private val Purple = Color(0xFF9B83FF)
+private val Cyan = Color(0xFF4DE1D2)
+private val Muted = Color(0xFF9BA3B7)
 
 class MainActivity : ComponentActivity() {
 
@@ -37,218 +51,432 @@ class MainActivity : ComponentActivity() {
             var selectedVideo by remember { mutableStateOf<Uri?>(null) }
             var targetFps by remember { mutableIntStateOf(60) }
             var busy by remember { mutableStateOf(false) }
-            var status by remember { mutableStateOf("Pilih video untuk memulai") }
+            var status by remember { mutableStateOf("Siap memproses video") }
+            var outputPath by remember { mutableStateOf<String?>(null) }
 
             val picker = rememberLauncherForActivityResult(
                 ActivityResultContracts.GetContent()
             ) { uri ->
                 selectedVideo = uri
-                status = if (uri != null) "Video berhasil dipilih" else "Belum ada video"
+                outputPath = null
+                status = if (uri != null) {
+                    "Video berhasil dipilih"
+                } else {
+                    "Belum ada video dipilih"
+                }
             }
 
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Color(0xFF9B8CFF),
-                    secondary = Color(0xFF48D9D0),
-                    background = Color(0xFF090B14),
-                    surface = Color(0xFF151827)
+                    primary = Purple,
+                    secondary = Cyan,
+                    background = Background,
+                    surface = SurfaceDark
                 )
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF090B14))
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                        .background(Background)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Text(
-                        "BAIM VIDEO LAB",
-                        color = Color.White,
-                        fontSize = 27.sp
-                    )
 
-                    Text(
-                        "VIDEO PROCESSING STUDIO",
-                        color = Color(0xFF9B8CFF),
-                        fontSize = 12.sp
-                    )
-
-                    Card(
+                    // HEADER
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                "BAIM VIDEO LAB",
+                                color = Color.White,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                "VIDEO PROCESSING STUDIO",
+                                color = Muted,
+                                fontSize = 10.sp,
+                                letterSpacing = 2.sp
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Purple, Cyan)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "BV",
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 17.sp
+                            )
+                        }
+                    }
+
+                    // HERO
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                        shape = RoundedCornerShape(26.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF171B2B)
+                            containerColor = SurfaceDark
                         )
                     ) {
-                        Column(
-                            modifier = Modifier.padding(22.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF29204D),
+                                            Color(0xFF172B3B),
+                                            Color(0xFF151827)
+                                        )
+                                    )
+                                )
+                                .padding(22.dp)
                         ) {
-                            Icon(
-                                Icons.Default.VideoLibrary,
-                                contentDescription = null,
-                                tint = Color(0xFF9B8CFF),
-                                modifier = Modifier.size(42.dp)
-                            )
-
-                            Text(
-                                "Import Video",
-                                color = Color.White,
-                                fontSize = 20.sp
-                            )
-
-                            Text(
-                                "Pilih video dari penyimpanan perangkat.",
-                                color = Color.LightGray
-                            )
-
-                            Button(
-                                onClick = { picker.launch("video/*") },
-                                modifier = Modifier.fillMaxWidth()
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Default.Add, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("PILIH VIDEO")
+                                Text(
+                                    "YOUR MEDIA,\nBETTER QUALITY.",
+                                    color = Color.White,
+                                    fontSize = 27.sp,
+                                    lineHeight = 33.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    "Optimalkan video untuk dibagikan ke WhatsApp Status.",
+                                    color = Color(0xFFD0D2E1),
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Tag("HD EXPORT")
+                                    Tag("FPS CONTROL")
+                                }
                             }
                         }
                     }
 
+                    // MEDIA PICKER
+                    SectionTitle("01", "PILIH MEDIA")
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF171B2B)
+                            containerColor = SurfaceDark
                         )
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("OUTPUT FRAME RATE", color = Color(0xFF48D9D0))
                             Text(
-                                "$targetFps FPS",
+                                if (selectedVideo == null)
+                                    "Belum ada video dipilih"
+                                else
+                                    "Video siap diproses",
                                 color = Color.White,
-                                fontSize = 25.sp
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(30, 60, 90, 120)
-                                    .forEach { fps ->
-                                        FilterChip(
-                                            selected = targetFps == fps,
-                                            onClick = { targetFps = fps },
-                                            label = { Text("$fps") }
-                                        )
-                                    }
-                            }
+
                             Text(
-                                "FPS maksimum output. Hasil tetap mengikuti FPS sumber dan kemampuan perangkat.",
-                                color = Color.LightGray,
-                                fontSize = 11.sp
+                                if (selectedVideo == null)
+                                    "Pilih video dari galeri perangkat."
+                                else
+                                    selectedVideo.toString(),
+                                color = Muted,
+                                fontSize = 11.sp,
+                                maxLines = 2
                             )
+
+                            Button(
+                                onClick = { picker.launch("video/*") },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF302853)
+                                )
+                            ) {
+                                Text("＋   PILIH VIDEO")
+                            }
                         }
                     }
 
+                    // FPS
+                    SectionTitle("02", "FRAME RATE")
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF171B2B)
+                            containerColor = SurfaceDark
                         )
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(13.dp)
                         ) {
-                            Text("STATUS", color = Color(0xFF48D9D0))
-                            Text(status, color = Color.White)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Output FPS",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "$targetFps FPS",
+                                    color = Cyan,
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                listOf(30, 60, 90, 120).forEach { fps ->
+                                    FilterChip(
+                                        selected = targetFps == fps,
+                                        onClick = { targetFps = fps },
+                                        label = {
+                                            Text("$fps")
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Purple,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+
+                            Text(
+                                "FPS output dibatasi sesuai pilihan. FPS lebih tinggi dari sumber tidak otomatis menghasilkan detail gerakan baru.",
+                                color = Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+
+                    // PROCESS
+                    SectionTitle("03", "PROCESSING")
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = SurfaceDark
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                status,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
                             if (busy) {
                                 LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(CircleShape),
+                                    color = Cyan,
+                                    trackColor = Color(0xFF303548)
+                                )
+                                Text(
+                                    "Sedang mengekspor video...",
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    val uri = selectedVideo ?: return@Button
+
+                                    if (busy) return@Button
+
+                                    busy = true
+                                    status = "Menyiapkan ekspor..."
+                                    outputPath = null
+
+                                    val output = File(
+                                        cacheDir,
+                                        "BAIM_VIDEO_${System.currentTimeMillis()}.mp4"
+                                    )
+
+                                    val listener = object : Transformer.Listener {
+
+                                        override fun onCompleted(
+                                            composition: Composition,
+                                            exportResult: ExportResult
+                                        ) {
+                                            busy = false
+                                            status = "Ekspor berhasil diselesaikan"
+                                            outputPath = output.absolutePath
+
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Video berhasil diproses",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+
+                                        override fun onError(
+                                            composition: Composition,
+                                            exportResult: ExportResult,
+                                            exportException: ExportException
+                                        ) {
+                                            busy = false
+                                            status = "Ekspor gagal: ${exportException.message}"
+                                        }
+                                    }
+
+                                    try {
+                                        transformer = Transformer.Builder(
+                                            this@MainActivity
+                                        )
+                                            .setVideoMimeType(MimeTypes.VIDEO_H264)
+                                            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                                            .addListener(listener)
+                                            .build()
+
+                                        val edited = EditedMediaItem.Builder(
+                                            MediaItem.fromUri(uri)
+                                        )
+                                            .setFrameRate(targetFps)
+                                            .build()
+
+                                        transformer?.start(edited, output.absolutePath)
+
+                                    } catch (e: Exception) {
+                                        busy = false
+                                        status = "Gagal memulai: ${e.message}"
+                                    }
+                                },
+                                enabled = selectedVideo != null && !busy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Purple,
+                                    disabledContainerColor = Color(0xFF343747)
+                                )
+                            ) {
+                                Text(
+                                    if (busy) "SEDANG MEMPROSES..."
+                                    else "MULAI EKSPOR  →",
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
+
+                            if (outputPath != null) {
+                                Text(
+                                    "File tersimpan sementara di:",
+                                    color = Cyan,
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    outputPath!!,
+                                    color = Muted,
+                                    fontSize = 10.sp
                                 )
                             }
                         }
                     }
 
-                    Button(
-                        onClick = {
-                            val uri = selectedVideo
-                            if (uri == null || busy) return@Button
-
-                            busy = true
-                            status = "Sedang memproses video..."
-
-                            val output = File(
-                                cacheDir,
-                                "BAIM_${System.currentTimeMillis()}.mp4"
-                            )
-
-                            val listener = object : Transformer.Listener {
-                                override fun onCompleted(
-                                    composition: androidx.media3.transformer.Composition,
-                                    exportResult: ExportResult
-                                ) {
-                                    busy = false
-                                    status = "Selesai: ${output.name}"
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        "Video berhasil dikompresi",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-
-                                override fun onError(
-                                    composition: androidx.media3.transformer.Composition,
-                                    exportResult: ExportResult,
-                                    exportException: ExportException
-                                ) {
-                                    busy = false
-                                    status = "Gagal: ${exportException.message}"
-                                }
-                            }
-
-                            try {
-                                transformer = Transformer.Builder(this@MainActivity)
-                                    .setVideoMimeType(MimeTypes.VIDEO_H264)
-                                    .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                                    .addListener(listener)
-                                    .build()
-
-                                val edited = EditedMediaItem.Builder(
-                                    MediaItem.fromUri(uri)
-                                )
-                                    .setFrameRate(targetFps)
-                                    .build()
-
-                                transformer?.start(edited, output.absolutePath)
-                            } catch (e: Exception) {
-                                busy = false
-                                status = "Error: ${e.message}"
-                            }
-                        },
-                        enabled = selectedVideo != null && !busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(Icons.Default.Bolt, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("COMPRESS VIDEO")
-                    }
-
-                    Spacer(Modifier.weight(1f))
+                    // FOOTER
+                    HorizontalDivider(color = Color(0xFF252A3B))
 
                     Text(
-                        "BAIM VIDEO LAB • VERSION 1.0",
-                        color = Color.Gray,
-                        fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                        "BAIM VIDEO LAB  •  VERSION 1.0",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        color = Muted,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.5.sp
                     )
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        transformer?.cancel()
+        transformer = null
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun SectionTitle(number: String, title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            number,
+            color = Cyan,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp
+        )
+    }
+}
+
+@Composable
+private fun Tag(label: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(30.dp))
+            .background(Color(0x553FCECB))
+            .padding(horizontal = 11.dp, vertical = 7.dp)
+    ) {
+        Text(
+            label,
+            color = Cyan,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
