@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
 
                             val listener = object : Transformer.Listener {
                                 override fun onCompleted(
-                                    composition: Composition,
+                                    composition: androidx.media3.transformer.Composition,
                                     exportResult: ExportResult
                                 ) {
                                     busy = false
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 override fun onError(
-                                    composition: Composition,
+                                    composition: androidx.media3.transformer.Composition,
                                     exportResult: ExportResult,
                                     exportException: ExportException
                                 ) {
